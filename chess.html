@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Chess JS</title>
+    <style>
+        :root {
+            --light-sq: #dee3e6;
+            --dark-sq: #8ca2ad;
+            --accent: #7b61ff;
+            --bg: #1a1a1b;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .game-container { text-align: center; padding: 20px; }
+
+        .layout {
+            display: flex;
+            align-items: flex-start;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        #chessboard {
+            display: grid;
+            grid-template-columns: repeat(8, 60px);
+            grid-template-rows: repeat(8, 60px);
+            border: 5px solid #333;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .square {
+            width: 60px; height: 60px;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 40px; cursor: pointer; user-select: none;
+            transition: background 0.2s;
+        }
+
+        .light { background-color: var(--light-sq); color: #333; }
+        .dark { background-color: var(--dark-sq); color: #333; }
+        .selected { background-color: var(--accent) !important; color: white; }
+
+        .graveyard {
+            width: 60px; min-height: 480px;
+            background: #262627; border-radius: 8px;
+            display: flex; flex-direction: column; padding: 10px;
+            font-size: 30px; border: 1px solid #444;
+        }
+
+        #status { font-size: 1.5rem; margin-bottom: 15px; font-weight: bold; }
+        
+        button {
+            margin-top: 20px; padding: 10px 25px;
+            background: var(--accent); color: white; border: none;
+            border-radius: 5px; cursor: pointer; font-weight: bold;
+        }
+
+        @media (max-width: 600px) {
+            #chessboard {
+                grid-template-columns: repeat(8, 11vw);
+                grid-template-rows: repeat(8, 11vw);
+            }
+            .square { width: 11vw; height: 11vw; font-size: 8vw; }
+            .graveyard { min-height: auto; flex-direction: row; width: 90vw; height: 40px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div id="status">White's Turn</div>
+    
+    <div class="layout">
+        <div id="black-captured" class="graveyard"></div>
+        
+        <div id="chessboard"></div>
+        
+        <div id="white-captured" class="graveyard"></div>
+    </div>
+    
+    <button onclick="initBoard()">Reset Game</button>
+</div>
+
+<script>
+    const boardElement = document.getElementById('chessboard');
+    const statusElement = document.getElementById('status');
+    
+    const symbols = {
+        white: { r: '♖', n: '♘', b: '♗', q: '♕', k: '♔', p: '♙' },
+        black: { r: '♜', n: '♞', b: '♝', q: '♛', k: '♚', p: '♟' }
+    };
+
+    let board = [];
+    let selected = null;
+    let turn = 'white';
+    let capturedW = [];
+    let capturedB = [];
+
+    function initBoard() {
+        board = [
+            ['r','n','b','q','k','b','n','r'],
+            ['p','p','p','p','p','p','p','p'],
+            ['','','','','','','',''],
+            ['','','','','','','',''],
+            ['','','','','','','',''],
+            ['','','','','','','',''],
+            ['P','P','P','P','P','P','P','P'],
+            ['R','N','B','Q','K','B','N','R']
+        ];
+        turn = 'white';
+        selected = null;
+        capturedW = [];
+        capturedB = [];
+        updateUI();
+    }
+
+    function updateUI() {
+        boardElement.innerHTML = '';
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const sq = document.createElement('div');
+                sq.className = `square ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
+                if (selected && selected.r === r && selected.c === c) sq.classList.add('selected');
+                
+                const piece = board[r][c];
+                sq.innerText = piece ? symbols[piece === piece.toUpperCase() ? 'white' : 'black'][piece.toLowerCase()] : '';
+                
+                sq.onclick = () => handleClick(r, c);
+                boardElement.appendChild(sq);
+            }
+        }
+        document.getElementById('white-captured').innerText = capturedW.join('');
+        document.getElementById('black-captured').innerText = capturedB.join('');
+        statusElement.innerText = `${turn.charAt(0).toUpperCase() + turn.slice(1)}'s Turn`;
+    }
+
+    function handleClick(r, c) {
+        const piece = board[r][c];
+        const isWhite = piece !== '' && piece === piece.toUpperCase();
+
+        if (selected === null) {
+            if (piece === '' || (turn === 'white' && !isWhite) || (turn === 'black' && isWhite)) return;
+            selected = { r, c };
+        } else {
+            if (validateMove(selected.r, selected.c, r, c)) {
+                movePiece(selected.r, selected.c, r, c);
+                turn = turn === 'white' ? 'black' : 'white';
+            }
+            selected = null;
+        }
+        updateUI();
+    }
+
+    function validateMove(fR, fC, tR, tC) {
+        const piece = board[fR][fC];
+        const target = board[tR][tC];
+        const type = piece.toLowerCase();
+
+        // Basic: Cannot capture your own color
+        if (target !== '' && (piece === piece.toUpperCase()) === (target === target.toUpperCase())) return false;
+
+        const rowDist = Math.abs(fR - tR);
+        const colDist = Math.abs(fC - tC);
+
+        switch (type) {
+            case 'p': // Pawn
+                const dir = piece === 'P' ? -1 : 1;
+                if (fC === tC && target === '') {
+                    if (tR === fR + dir) return true;
+                    if (fR === (piece === 'P' ? 6 : 1) && tR === fR + 2 * dir && board[fR+dir][fC] === '') return true;
+                }
+                if (colDist === 1 && tR === fR + dir && target !== '') return true;
+                return false;
+
+            case 'n': // Knight
+                return (rowDist === 2 && colDist === 1) || (rowDist === 1 && colDist === 2);
+
+            case 'r': // Rook
+                if (fR !== tR && fC !== tC) return false;
+                return isPathClear(fR, fC, tR, tC);
+
+            case 'b': // Bishop
+                if (rowDist !== colDist) return false;
+                return isPathClear(fR, fC, tR, tC);
+
+            case 'q': // Queen
+                if (rowDist !== colDist && (fR !== tR && fC !== tC)) return false;
+                return isPathClear(fR, fC, tR, tC);
+
+            case 'k': // King
+                return rowDist <= 1 && colDist <= 1;
+        }
+        return false;
+    }
+
+    function isPathClear(fR, fC, tR, tC) {
+        const rStep = tR > fR ? 1 : tR < fR ? -1 : 0;
+        const cStep = tC > fC ? 1 : tC < fC ? -1 : 0;
+        let currR = fR + rStep;
+        let currC = fC + cStep;
+        while (currR !== tR || currC !== tC) {
+            if (board[currR][currC] !== '') return false;
+            currR += rStep;
+            currC += cStep;
+        }
+        return true;
+    }
+
+    function movePiece(fR, fC, tR, tC) {
+        const piece = board[fR][fC];
+        const target = board[tR][tC];
+
+        if (target !== '') {
+            const sym = symbols[target === target.toUpperCase() ? 'white' : 'black'][target.toLowerCase()];
+            target === target.toUpperCase() ? capturedW.push(sym) : capturedB.push(sym);
+        }
+
+        board[tR][tC] = piece;
+        board[fR][fC] = '';
+
+        // Pawn Promotion to Queen
+        if (piece.toLowerCase() === 'p' && (tR === 0 || tR === 7)) {
+            board[tR][tC] = piece === 'P' ? 'Q' : 'q';
+        }
+    }
+
+    initBoard();
+</script>
+</body>
+</html>
