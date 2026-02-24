@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultimate Tic-Tac-Toe AI</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f8f9fa;
+            --text-color: #212529;
+            --cell-bg: #ffffff;
+            --accent: #007bff;
+            --hover-bg: #e9ecef;
+            --card-shadow: rgba(0,0,0,0.1);
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #121212;
+            --text-color: #e0e0e0;
+            --cell-bg: #1e1e1e;
+            --accent: #0dcaf0;
+            --hover-bg: #333333;
+            --card-shadow: rgba(0,0,0,0.5);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: all 0.3s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .game-container {
+            width: 350px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        #theme-toggle {
+            background: none;
+            border: 1px solid var(--text-color);
+            color: var(--text-color);
+            padding: 5px 12px;
+            cursor: pointer;
+            border-radius: 20px;
+            font-size: 0.8rem;
+        }
+
+        /* Score Board */
+        .score-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .score-card {
+            background: var(--cell-bg);
+            padding: 10px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px var(--card-shadow);
+        }
+
+        .score-card span {
+            font-size: 0.7rem;
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .score-val {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        /* Controls */
+        .controls {
+            margin-bottom: 15px;
+        }
+
+        select {
+            width: 100%;
+            padding: 8px;
+            border-radius: 8px;
+            background: var(--cell-bg);
+            color: var(--text-color);
+            border: 1px solid var(--hover-bg);
+        }
+
+        /* The Board */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+
+        .cell {
+            width: 100px;
+            height: 100px;
+            background: var(--cell-bg);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 6px var(--card-shadow);
+            transition: transform 0.1s, background-color 0.2s;
+        }
+
+        .cell:hover:empty {
+            background-color: var(--hover-bg);
+            transform: scale(1.02);
+        }
+
+        /* Hint Animation */
+        @keyframes pulse-hint {
+            0% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(255, 193, 7, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); }
+        }
+        .hint-highlight {
+            animation: pulse-hint 1s infinite;
+            border: 2px solid #ffc107 !important;
+        }
+
+        /* Buttons */
+        .action-btns {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        button.primary {
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button.secondary {
+            background: transparent;
+            border: 2px solid var(--accent);
+            color: var(--accent);
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* History */
+        .history-container {
+            margin-top: 30px;
+            text-align: left;
+            border-top: 1px solid var(--hover-bg);
+            padding-top: 15px;
+        }
+
+        #history-list {
+            list-style: none;
+            padding: 0;
+            max-height: 120px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid var(--hover-bg);
+        }
+
+        .win { color: #28a745; }
+        .loss { color: #dc3545; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <header>
+        <h2 style="margin:0">Tic-Tac-Toe</h2>
+        <button id="theme-toggle">🌓 Theme</button>
+    </header>
+
+    <div class="score-board">
+        <div class="score-card"><span>YOU</span><div id="score-player" class="score-val">0</div></div>
+        <div class="score-card"><span>AI</span><div id="score-ai" class="score-val">0</div></div>
+        <div class="score-card"><span>DRAW</span><div id="score-draw" class="score-val">0</div></div>
+    </div>
+
+    <div class="controls">
+        <select id="difficulty">
+            <option value="easy">Easy (Random)</option>
+            <option value="medium">Medium (Smart)</option>
+            <option value="hard" selected>Unbeatable (Minimax)</option>
+        </select>
+    </div>
+
+    <div id="status">Your Turn (X)</div>
+
+    <div class="board" id="board">
+        <div class="cell" data-index="0"></div>
+        <div class="cell" data-index="1"></div>
+        <div class="cell" data-index="2"></div>
+        <div class="cell" data-index="3"></div>
+        <div class="cell" data-index="4"></div>
+        <div class="cell" data-index="5"></div>
+        <div class="cell" data-index="6"></div>
+        <div class="cell" data-index="7"></div>
+        <div class="cell" data-index="8"></div>
+    </div>
+
+    <div class="action-btns">
+        <button id="restart" class="primary">Restart Match</button>
+        <button id="hint-btn" class="secondary">💡 Get Hint</button>
+    </div>
+
+    <div class="history-container">
+        <strong style="font-size: 0.9rem;">Match History</strong>
+        <ul id="history-list">
+            <li style="opacity:0.5">No games yet...</li>
+        </ul>
+    </div>
+</div>
+
+<script>
+    const cells = document.querySelectorAll('.cell');
+    const statusElement = document.getElementById('status');
+    const themeToggle = document.getElementById('theme-toggle');
+    const difficultySelect = document.getElementById('difficulty');
+    const historyList = document.getElementById('history-list');
+    const hintBtn = document.getElementById('hint-btn');
+
+    let board = Array(9).fill("");
+    let scores = { player: 0, ai: 0, draw: 0 };
+    let gameActive = true;
+    const human = 'X';
+    const ai = 'O';
+
+    // Sound effects
+    const moveSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3');
+
+    // --- Theme Toggle ---
+    themeToggle.addEventListener('click', () => {
+        const theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+    });
+
+    // --- Game Logic ---
+    function handleCellClick(e) {
+        const index = e.target.dataset.index;
+        if (board[index] !== "" || !gameActive) return;
+
+        makeMove(index, human);
+        
+        if (gameActive) {
+            statusElement.innerText = "AI is thinking...";
+            setTimeout(aiTurn, 500);
+        }
+    }
+
+    function aiTurn() {
+        const diff = difficultySelect.value;
+        let index;
+
+        if (diff === 'easy') {
+            index = getRandomMove();
+        } else if (diff === 'medium') {
+            index = Math.random() > 0.5 ? minimax(board, ai).index : getRandomMove();
+        } else {
+            index = minimax(board, ai).index;
+        }
+
+        makeMove(index, ai);
+    }
+
+    function makeMove(index, player) {
+        board[index] = player;
+        cells[index].innerText = player;
+        cells[index].style.color = player === human ? 'var(--accent)' : '#dc3545';
+        moveSound.play().catch(() => {});
+
+        if (checkWin(board, player)) {
+            endGame(player);
+        } else if (board.every(s => s !== "")) {
+            endGame('draw');
+        } else {
+            statusElement.innerText = player === human ? "AI's Turn (O)" : "Your Turn (X)";
+        }
+    }
+
+    function endGame(result) {
+        gameActive = false;
+        const diffText = difficultySelect.options[difficultySelect.selectedIndex].text;
+        
+        if (result === 'draw') {
+            statusElement.innerText = "It's a Draw!";
+            scores.draw++;
+            addHistory('DRAW', diffText, '');
+        } else {
+            const winner = result === human ? "You" : "AI";
+            statusElement.innerText = `${winner} Wins!`;
+            scores[result === human ? 'player' : 'ai']++;
+            addHistory(result === human ? 'WIN' : 'LOSS', diffText, result === human ? 'win' : 'loss');
+            if(result === human) confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        }
+        updateScoreUI();
+    }
+
+    // --- Hint Logic ---
+    hintBtn.addEventListener('click', () => {
+        if (!gameActive) return;
+        const bestMove = minimax(board, human).index;
+        cells[bestMove].classList.add('hint-highlight');
+        setTimeout(() => cells[bestMove].classList.remove('hint-highlight'), 1500);
+    });
+
+    // --- Minimax Core ---
+    function minimax(newBoard, player) {
+        const availSpots = newBoard.map((v, i) => v === "" ? i : null).filter(v => v !== null);
+
+        if (checkWin(newBoard, human)) return { score: -10 };
+        if (checkWin(newBoard, ai)) return { score: 10 };
+        if (availSpots.length === 0) return { score: 0 };
+
+        const moves = [];
+        for (let i = 0; i < availSpots.length; i++) {
+            let move = { index: availSpots[i] };
+            newBoard[availSpots[i]] = player;
+            move.score = minimax(newBoard, player === ai ? human : ai).score;
+            newBoard[availSpots[i]] = "";
+            moves.push(move);
+        }
+
+        return moves.reduce((best, m) => 
+            (player === ai ? m.score > best.score : m.score < best.score) ? m : best
+        );
+    }
+
+    function checkWin(b, p) {
+        const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+        return wins.some(c => c.every(i => b[i] === p));
+    }
+
+    function getRandomMove() {
+        const avail = board.map((v, i) => v === "" ? i : null).filter(v => v !== null);
+        return avail[Math.floor(Math.random() * avail.length)];
+    }
+
+    function updateScoreUI() {
+        document.getElementById('score-player').innerText = scores.player;
+        document.getElementById('score-ai').innerText = scores.ai;
+        document.getElementById('score-draw').innerText = scores.draw;
+    }
+
+    function addHistory(status, diff, className) {
+        if (historyList.innerHTML.includes('No games')) historyList.innerHTML = '';
+        const li = document.createElement('li');
+        li.className = 'history-item';
+        li.innerHTML = `<span class="${className}"><strong>${status}</strong> (${diff})</span> <span>${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>`;
+        historyList.prepend(li);
+    }
+
+    document.getElementById('restart').addEventListener('click', () => {
+        board = Array(9).fill("");
+        gameActive = true;
+        cells.forEach(c => { c.innerText = ""; c.classList.remove('hint-highlight'); });
+        statusElement.innerText = "Your Turn (X)";
+    });
+
+    cells.forEach(c => c.addEventListener('click', handleCellClick));
+</script>
+
+</body>
+</html>
